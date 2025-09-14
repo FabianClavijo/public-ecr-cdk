@@ -1,7 +1,7 @@
 import aws_cdk as core
 import aws_cdk.assertions as assertions
 
-from public_ecr_cdk.public_ecr_cdk_stack import PublicEcrCdkStack
+from public_ecr_cdk.public_ecr_stack import PublicEcrCdkStack
 
 # example tests. To run these tests, uncomment this file along with the example
 # resource in public_ecr_cdk/public_ecr_cdk_stack.py
