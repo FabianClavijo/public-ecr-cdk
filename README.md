@@ -75,5 +75,5 @@ cdk destroy
 
 ## Infraestructure visualization
 
-![consoleOut](assets/succesfully-deployed-public-ecr.png)
+![consoleOut](assets/succefully-deployed-public-ecr.png)
 \- Console print of deployed resources.
