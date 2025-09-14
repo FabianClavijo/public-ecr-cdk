@@ -1,58 +1,79 @@
+# AWS CDK – Public ECR Repository (Python)
 
-# Welcome to your CDK Python project!
+Small **Infrastructure as Code** project using **AWS CDK v2 (Python)** that creates a **public Amazon ECR repository** ready to receive Docker images from your CI/CD. It also provisions a **minimal IAM managed policy** for pushing images (attach it to your pipeline user/role) and exposes helpful stack outputs.
 
-This is a blank project for CDK development with Python.
+## What it deploys
 
-The `cdk.json` file tells the CDK Toolkit how to execute your app.
+* **ECR Public Repository**: `api-gateway` (or a name you pass via context).
+* **IAM Managed Policy** with minimal push permissions:
 
-This project is set up like a standard Python project.  The initialization
-process also creates a virtualenv within this project, stored under the `.venv`
-directory.  To create the virtualenv it assumes that there is a `python3`
-(or `python` for Windows) executable in your path with access to the `venv`
-package. If for any reason the automatic creation of the virtualenv fails,
-you can create the virtualenv manually.
+  * `ecr-public:GetAuthorizationToken`
+  * layer uploads (`Initiate/Upload/CompleteLayerUpload`)
+  * `PutImage`, `DescribeImages`, etc.
+* **Outputs**:
 
-To manually create a virtualenv on MacOS and Linux:
+  * Repository ARN
+  * Repository name
+  * Public URI (if you provide `registryAlias`)
 
+> Uses L1 `aws_ecr.CfnPublicRepository` for explicit control and to avoid optional catalog fields that can fail validation.
+
+## CDK context parameters
+
+* `account`: AWS account ID (required for `env`).
+* `region`: AWS region (default `us-east-1`).
+* `repo`: repository name (default `api-gateway`).
+* `registryAlias`: **public registry alias** (optional, only used to print `PublicRepositoryUri`).
+
+## Quick start
+
+```bash
+# 1) Environment
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 2) Bootstrap (once per account/region)
+cdk bootstrap aws://<ACCOUNT>/<REGION>
+
+# 3) Deploy
+cdk deploy \
+  -c account=<ACCOUNT_ID> \
+  -c region=us-east-1 \
+  -c repo=api-gateway \
+  -c registryAlias=<your-public-alias>   # e.g., j9v6c6g9
 ```
-$ python -m venv .venv
+
+Expected outputs:
+
+* `PublicRepositoryArn = arn:aws:ecr-public::<account>:repository/<repo>`
+* `PublicRepositoryName = <repo>`
+* `PublicRepositoryUri = public.ecr.aws/<alias>/<repo>` (if `registryAlias` is provided)
+
+## CI/CD push (ECR Public)
+
+```bash
+aws ecr-public get-login-password --region us-east-1 \
+  | docker login --username AWS --password-stdin public.ecr.aws
+
+docker build -t <repo>:<tag> .
+docker tag <repo>:<tag> public.ecr.aws/<alias>/<repo>:<tag>
+docker push public.ecr.aws/<alias>/<repo>:<tag>
 ```
 
-After the init process completes and the virtualenv is created, you can use the following
-step to activate your virtualenv.
+> Attach the **managed policy** from this stack to your CI user/role so the push succeeds.
 
-```
-$ source .venv/bin/activate
-```
+## Cleanup
 
-If you are a Windows platform, you would activate the virtualenv like this:
-
-```
-% .venv\Scripts\activate.bat
+```bash
+cdk destroy
 ```
 
-Once the virtualenv is activated, you can install the required dependencies.
+## Project structure
 
-```
-$ pip install -r requirements.txt
-```
+* `app.py`: initializes the CDK app and passes context/env.
+* `public_ecr_cdk/public_ecr_stack.py`: defines the public repo, IAM policy, and outputs.
 
-At this point you can now synthesize the CloudFormation template for this code.
+## Infraestructure visualization
 
-```
-$ cdk synth
-```
-
-To add additional dependencies, for example other CDK libraries, just add
-them to your `setup.py` file and rerun the `pip install -r requirements.txt`
-command.
-
-## Useful commands
-
- * `cdk ls`          list all stacks in the app
- * `cdk synth`       emits the synthesized CloudFormation template
- * `cdk deploy`      deploy this stack to your default AWS account/region
- * `cdk diff`        compare deployed stack with current state
- * `cdk docs`        open CDK documentation
-
-Enjoy!
+![consoleOut](assets/succesfully-deployed-public-ecr.png)
+\- Console print of deployed resources.
